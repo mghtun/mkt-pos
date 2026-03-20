@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MKT POS - Premium System v1.8</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#0f172a">
+    <link rel="manifest" href="data:application/manifest+json;base64,ewogICJuYW1lIjogIk1LVCBQT1MiLAogICJzaG9ydF9uYW1lIjogIk1LVCBQT1MiLAogICJzdGFydF91cmwiOiAiLiIsCiAgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsCiAgImJhY2tncm91bmRfY29sb3IiOiAiIzBmMTcyYSIsCiAgInRoZW1lX2NvbG9yIjogIiMwZjE3MmEiLAogICJpY29ucyI6IFsKICAgIHsKICAgICAgInNyYyI6ICJodHRwczovL2Nkbi1pY29ucy1wbmcuZmxhdGljb24uY29tLzUxMi80NjQwLzQ2NDA5OTAucG5nIiwKICAgICAgInNpemVzIjogIjUxMng1MTIiLAogICAgICAidHlwZSI6ICJpbWFnZS9wbmciCiAgICB9CiAgXQp9">
+
+    <!-- External Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Pyidaungsu:wght@400;700&display=swap');
+        body { 
+            font-family: 'Pyidaungsu', sans-serif; 
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior-y: contain;
+        }
+        .active-tab { color: #60a5fa; background: rgba(59, 130, 246, 0.15); border-radius: 16px; }
+        .desktop-active { background-color: #1e40af; border-left: 4px solid #f8fafc; color: white !important; }
+        .hide-scrollbar::-webkit-scrollbar { display: none; }
+        .modal-overlay { background: rgba(0,0,0,0.8); display: none; position: fixed; inset: 0; z-index: 1000; align-items: center; justify-content: center; overflow-y: auto; padding: 20px; }
+        #voucher-capture { width: 320px; background: white; padding: 20px; color: black; font-family: 'Courier New', Courier, monospace; }
+        
+        .sidebar-transition { transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        .mobile-nav-premium {
+            background: #0f172a;
+            box-shadow: 0 -4px 30px rgba(0,0,0,0.5);
+            border-top: 1px solid rgba(255,255,255,0.1);
+            border-radius: 28px 28px 0 0;
+        }
+
+        #mobile-drawer {
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1001;
+        }
+        #mobile-drawer.open { transform: translateY(0); }
+        .drawer-overlay {
+            background: rgba(0,0,0,0.6);
+            backdrop-filter: blur(4px);
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 1000;
+        }
+
+        @media (max-width: 768px) {
+            .desktop-only { display: none !important; }
+            .mobile-only { display: flex; }
+            .main-content { padding-left: 0 !important; padding-bottom: 7rem; }
+        }
+        @media (min-width: 769px) {
+            .desktop-only { display: flex; }
+            .mobile-only { display: none; }
+        }
+
+        #msg-box { display: none; position: fixed; top: 1.5rem; left: 50%; transform: translateX(-50%); z-index: 2000; min-width: 280px; text-align: center; }
+        input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+        
+        .premium-card { border-radius: 24px; border: 1px solid rgba(0,0,0,0.05); transition: all 0.2s; }
+        .premium-card:hover { transform: translateY(-2px); box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen overflow-hidden text-gray-800">
+
+    <div id="msg-box" class="px-6 py-4 rounded-2xl shadow-2xl font-bold text-white transition-all backdrop-blur-md"></div>
+
+    <!-- Login View -->
+    <div id="login-view" class="fixed inset-0 z-[1100] bg-slate-950 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-md rounded-[2.5rem] shadow-2xl p-10 space-y-8">
+            <div class="text-center">
+                <div id="login-logo-container" class="mb-6">
+                    <div class="w-24 h-24 bg-blue-600 rounded-3xl mx-auto flex items-center justify-center text-white shadow-2xl rotate-3">
+                        <i data-lucide="shield-check" class="w-12 h-12 -rotate-3"></i>
+                    </div>
+                </div>
+                <h1 class="text-3xl font-black text-slate-900 tracking-tight" id="login-shop-name">MKT POS SYSTEM</h1>
+                <p class="text-slate-400 text-xs font-bold uppercase tracking-[0.2em] mt-2" data-lang="auth_subtitle">Inventory & Sales</p>
+            </div>
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 ml-1" data-lang="select_role">Select Role</label>
+                    <select id="login-role" class="w-full p-4 bg-slate-50 border-0 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none font-bold text-slate-700 appearance-none">
+                        <option value="System Admin">System Admin</option>
+                        <option value="Shop Admin">Shop Admin</option>
+                        <option value="Manager">Manager</option>
+                        <option value="Cashier">Cashier</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-black text-slate-400 uppercase mb-2 ml-1" data-lang="pin_code">PIN Code (6 digits)</label>
+                    <input type="password" id="login-pin" maxlength="6" inputmode="numeric" placeholder="••••••" class="w-full p-5 bg-slate-50 border-0 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none text-center text-4xl tracking-[0.5em] font-black shadow-inner">
+                </div>
+                <button onclick="handleLogin()" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-5 rounded-2xl font-black shadow-xl shadow-blue-200 transition-all uppercase active:scale-95 text-sm tracking-widest" data-lang="login_btn">LOGIN</button>
+            </div>
+            <button onclick="toggleLang()" class="w-full text-center text-blue-600 font-black text-xs uppercase tracking-wider">မြန်မာ / English</button>
+        </div>
+    </div>
+
+    <!-- Main View -->
+    <div id="main-view" class="hidden h-screen flex flex-col md:flex-row overflow-hidden">
+        
+        <!-- Sidebar (Desktop Only) -->
+        <aside id="sidebar" class="desktop-only fixed left-0 top-0 bottom-0 w-64 bg-slate-900 text-white flex flex-col z-50 sidebar-transition">
+            <div class="p-6 border-b border-slate-800 flex items-center justify-between overflow-hidden">
+                <div class="flex items-center gap-3 sidebar-hide-text shrink-0">
+                    <img id="sidebar-logo" src="" class="w-10 h-10 rounded-xl hidden object-cover border border-slate-700 shadow-lg">
+                    <span id="sidebar-shop-name" class="font-black text-xl truncate tracking-tight">MKT POS</span>
+                </div>
+                <button onclick="toggleSidebar()" class="p-2 hover:bg-slate-800 rounded-xl text-slate-400 hover:text-white transition-all">
+                    <i data-lucide="menu" id="sidebar-toggle-icon" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <nav class="flex-1 px-4 py-6 space-y-1 overflow-y-auto hide-scrollbar">
+                <button onclick="switchTab('pos')" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="shopping-cart" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_pos">Point of Sale</span>
+                </button>
+                <button onclick="switchTab('products')" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="package" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_products">Products</span>
+                </button>
+                <button onclick="switchTab('inventory')" id="nav-inv-dt" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="layout-dashboard" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_inventory">Inventory</span>
+                </button>
+                <button onclick="switchTab('cards')" id="nav-card-dt" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="credit-card" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_cards">Cards Sale</span>
+                </button>
+                <button onclick="switchTab('customers')" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="users" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_customers">Customers</span>
+                </button>
+                <button onclick="switchTab('reports')" id="nav-rep-dt" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_reports">Reports</span>
+                </button>
+                <button onclick="switchTab('users')" id="nav-usr-dt" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="user-plus" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_users">Users</span>
+                </button>
+                <button onclick="switchTab('settings')" class="nav-item-dt w-full flex items-center gap-4 p-4 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition-all font-bold group">
+                    <i data-lucide="settings" class="w-5 h-5 group-hover:scale-110 transition-transform"></i><span class="sidebar-hide-text" data-lang="menu_settings">Settings</span>
+                </button>
+            </nav>
+            <div class="p-6 border-t border-slate-800 bg-slate-900/50">
+                <div class="flex items-center gap-3 mb-4 overflow-hidden">
+                    <div id="u-avatar" class="w-10 h-10 rounded-2xl bg-blue-600 flex items-center justify-center font-black text-white shrink-0 shadow-lg shadow-blue-900/20">U</div>
+                    <div class="sidebar-hide-text">
+                        <p id="u-name-display" class="text-sm font-bold truncate">User</p>
+                        <p id="u-role-display" class="text-[10px] text-slate-500 uppercase font-black"></p>
+                    </div>
+                </div>
+                <button onclick="handleLogout()" class="w-full flex items-center justify-center gap-2 p-3 bg-red-900/20 text-red-400 hover:bg-red-500 hover:text-white rounded-xl font-bold transition-all border border-red-900/30">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> <span class="sidebar-hide-text">Logout</span>
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="main-content-area" class="flex-1 flex flex-col h-full main-content bg-slate-50 overflow-hidden relative sidebar-transition" style="padding-left: 16rem;">
+            <header class="bg-white/80 backdrop-blur-md border-b px-6 py-4 flex items-center justify-between sticky top-0 z-40">
+                <div class="flex items-center gap-2">
+                    <img id="header-logo" src="" class="w-8 h-8 rounded-lg object-cover md:hidden hidden border shadow-sm">
+                    <h2 id="view-title" class="text-xl font-black text-slate-900 uppercase tracking-tight">Point of Sale</h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button onclick="toggleLang()" class="p-2.5 border-0 bg-slate-100 rounded-2xl hover:bg-blue-100 hover:text-blue-600 transition-all text-slate-600"><i data-lucide="globe" class="w-5 h-5"></i></button>
+                </div>
+            </header>
+
+            <div id="content" class="flex-1 overflow-y-auto p-4 md:p-10 hide-scrollbar"></div>
+
+            <!-- Mobile Nav -->
+            <nav class="mobile-only fixed bottom-0 left-0 right-0 mobile-nav-premium h-24 px-4 items-center justify-around z-[1002] text-slate-400">
+                <button onclick="switchTab('pos')" class="nav-item-mb flex flex-col items-center justify-center gap-1.5 w-1/5 h-full transition-all">
+                    <i data-lucide="shopping-cart" class="w-6 h-6"></i><span class="text-[10px] font-black uppercase tracking-tighter" data-lang="nav_pos">POS</span>
+                </button>
+                <button onclick="switchTab('products')" class="nav-item-mb flex flex-col items-center justify-center gap-1.5 w-1/5 h-full transition-all">
+                    <i data-lucide="package" class="w-6 h-6"></i><span class="text-[10px] font-black uppercase tracking-tighter" data-lang="nav_items">Items</span>
+                </button>
+                <button onclick="switchTab('cards')" class="nav-item-mb flex flex-col items-center justify-center gap-1.5 w-1/5 h-full transition-all">
+                    <i data-lucide="credit-card" class="w-6 h-6"></i><span class="text-[10px] font-black uppercase tracking-tighter" data-lang="nav_cards">Cards</span>
+                </button>
+                <button onclick="switchTab('reports')" class="nav-item-mb flex flex-col items-center justify-center gap-1.5 w-1/5 h-full transition-all">
+                    <i data-lucide="bar-chart-3" class="w-6 h-6"></i><span class="text-[10px] font-black uppercase tracking-tighter" data-lang="nav_reports">History</span>
+                </button>
+                <button onclick="toggleMobileDrawer()" class="flex flex-col items-center justify-center gap-1.5 w-1/5 h-full transition-all">
+                    <div id="drawer-toggle-icon" class="p-2 rounded-xl bg-slate-800 text-white shadow-lg">
+                        <i data-lucide="more-horizontal" class="w-5 h-5"></i>
+                    </div>
+                    <span class="text-[10px] font-black uppercase tracking-tighter">More</span>
+                </button>
+            </nav>
+
+            <!-- Mobile Drawer Overlay -->
+            <div id="drawer-overlay" class="drawer-overlay" onclick="toggleMobileDrawer()"></div>
+
+            <!-- Mobile Menu Drawer (Role-Based) -->
+            <div id="mobile-drawer" class="mobile-only fixed bottom-0 left-0 right-0 bg-slate-950 rounded-t-[3rem] p-8 pb-32 flex flex-col gap-8 shadow-2xl">
+                <div class="w-12 h-1.5 bg-slate-800 rounded-full mx-auto"></div>
+                <div class="flex items-center justify-between">
+                    <h3 class="text-white font-black text-xl uppercase tracking-widest">Main Menu</h3>
+                    <button onclick="toggleMobileDrawer()" class="text-slate-500 p-2"><i data-lucide="x" class="w-6 h-6"></i></button>
+                </div>
+                <div id="mobile-drawer-grid" class="grid grid-cols-3 gap-6"></div>
+                <div class="mt-4 border-t border-slate-900 pt-6">
+                    <button onclick="handleLogout()" class="w-full bg-red-900/20 text-red-500 py-4 rounded-2xl font-black flex items-center justify-center gap-3">
+                        <i data-lucide="log-out" class="w-5 h-5"></i> LOGOUT
+                    </button>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Voucher Modal -->
+    <div id="voucher-modal" class="modal-overlay">
+        <div class="flex flex-col items-center">
+            <div id="voucher-capture" class="shadow-2xl rounded-sm">
+                <div class="text-center">
+                    <img id="v-logo" src="" class="w-16 h-16 mx-auto mb-2 hidden object-cover rounded-full">
+                    <h2 id="v-shop-name" class="font-black text-sm uppercase">MKT POS</h2>
+                    <p class="text-[9px] text-gray-500" id="v-date"></p>
+                </div>
+                <div class="border-t border-dashed my-3"></div>
+                <div class="text-[10px] flex justify-between font-black mb-1"><span>DESCRIPTION</span><span>AMT</span></div>
+                <div id="v-items" class="text-[10px] space-y-1 mb-2"></div>
+                <div class="border-t border-dashed my-3"></div>
+                <div class="text-[10px] space-y-1">
+                    <div class="flex justify-between"><span>Subtotal:</span><span id="v-subtotal" class="font-bold"></span></div>
+                    <div class="flex justify-between"><span>Discount:</span><span id="v-discount" class="text-red-500"></span></div>
+                    <div class="flex justify-between font-black text-base border-t pt-2 mt-2"><span>TOTAL:</span><span id="v-total"></span></div>
+                </div>
+                <div class="text-center mt-6">
+                    <p class="text-[9px] font-black uppercase bg-slate-100 py-1" id="v-pay-type"></p>
+                    <p class="text-[8px] italic mt-4 text-gray-400">Developed by MMITSG</p>
+                </div>
+            </div>
+            <div class="mt-8 flex gap-4 w-full max-w-[320px]">
+                <button onclick="saveVoucherJPG()" class="flex-1 bg-green-600 text-white p-5 rounded-[20px] font-black shadow-xl shadow-green-200 uppercase text-xs">SAVE JPG</button>
+                <button onclick="closeVoucher()" class="flex-1 bg-white text-slate-800 p-5 rounded-[20px] font-black border uppercase text-xs">CLOSE</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, onSnapshot, addDoc, updateDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCWMrhLfePtxNZd8fiGrhkz2GouQqTQLhk",
+            authDomain: "mkt-pos-system-ce595.firebaseapp.com",
+            projectId: "mkt-pos-system-ce595",
+            storageBucket: "mkt-pos-system-ce595.firebasestorage.app",
+            messagingSenderId: "171386248024",
+            appId: "1:171386248024:web:cd58579182cda3ccd8232d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = "mkt-pos-v13";
+
+        const MKT_CODES = { 
+            "MKT1001": "Resistor-2K2", "MKT1002": "Resistor-1K", "MKT1003": "Resistor-33K", "MKT1004": "Resistor-470K", "MKT1005": "Resistor-1M", 
+            "MKT1006": "Resistor-100R", "MKT1007": "Resistor-10K", "MKT1008": "Resistor-100K", "MKT1009": "Resistor-4K7", "MKT1010": "Resistor-330R",
+            "MKT1011": "Resistor-22K", "MKT1012": "Resistor-100R(1W)", "MKT1013": "Resistor-56K", "MKT1014": "Resistor-2K", "MKT1015": "Resistor-10R",
+            "MKT1016": "Resistor-470R", "MKT1017": "Resistor-12K", "MKT1018": "Resistor-680R", "MKT1019": "Resistor-390K", "MKT1020": "Resistor-470K 1/2W",
+            "MKT1021": "Resistor-470R 1/2W", "MKT1022": "Resistor-47R/5W", "MKT1023": "Resistor-100R (2W)", "MKT1024": "Diode-1A", "MKT1025": "Diode-1N4148",
+            "MKT1026": "Diode-5.1V", "MKT1027": "Diode-12V", "MKT1028": "Capacitor-104", "MKT1029": "Capacitor-473", "MKT1030": "Capacitor-220/50",
+            "MKT1031": "Capacitor-1000/16V", "MKT1032": "Capacitor-1uF/ 50V", "MKT1033": "Capacitor-220uF/16V", "MKT1034": "Capacitor-1000/25", "MKT1035": "Capacitor-470uF/25V",
+            "MKT1036": "Capacitor-47uF/50V", "MKT1037": "Capacitor-2.2uF/50", "MKT1038": "Capacitor-105/630V", "MKT1039": "Capacitor-10uF/50V", "MKT1040": "Capacitor-474/400",
+            "MKT1041": "Capacitor-100uF/160V", "MKT1042": "Capacitor-470uF/50V", "MKT1043": "Capacitor-47uF/16V", "MKT1044": "Capacitor-47uF/25V", "MKT1045": "Transistor-A564",
+            "MKT1046": "Transistor-C945", "MKT1047": "Buzzer-5V", "MKT1048": "Relay-7A", "MKT1049": "Relay-T91", "MKT1050": "Plastic Preset-10K ရေလုံ",
+            "MKT1051": "Plastic Preset-10K ရေမလုံ", "MKT1052": "Plastic Preset-W502", "MKT1053": "Plastic Preset-W201", "MKT1054": "IC-MKT-80 DIP8", "MKT1055": "IC-MKT-60 DIP16",
+            "MKT1056": "IC-6 pin IC SMD", "MKT1057": "IC-MKT-50 SOP16", "MKT1058": "IC-20 PIN DIP", "MKT1059": "IC-FT62F087D", "MKT1060": "IC-78L05",
+            "MKT1061": "IC-PC817", "MKT1062": "IC-MKT 80B", "MKT1063": "IC-CD4011", "MKT1064": "IC-MAX7219", "MKT1065": "IC-LM2596",
+            "MKT1066": "IC-PSC232", "MKT1067": "IC-TLP250 24V", "MKT1068": "IC-DB107", "MKT1069": "IC-SS56", "MKT1070": "IC-HT7533A",
+            "MKT1071": "IC-TM1637 DIP", "MKT1072": "IC-TM1637 SMD", "MKT1073": "IC-CT COIL", "MKT1074": "IC-XL7035", "MKT1075": "IC-CHOCKE",
+            "MKT1076": "IC-TLP250 12V", "MKT1077": "IC-7 Segment", "MKT1078": "LED-RED", "MKT1079": "LED-GREEN", "MKT1080": "LED-YELLOW",
+            "MKT1081": "Transistor-C1384", "MKT1082": "USB-TYPE-B", "MKT1083": "Heat sink"
+        };
+
+        let userProfile = null, currentLang = localStorage.getItem('mkt_lang') || 'mm', currentTab = 'pos';
+        let products = [], customers = [], orders = [], cards = [], staffList = [], cart = [], tempCardComps = [];
+        let appSettings = { shopName: "MKT POS System", logo: "" };
+        let sidebarIsCollapsed = false;
+
+        const LANGS = {
+            en: { 
+                auth_subtitle: "Inventory & Sales", select_role: "Role", pin_code: "PIN CODE", login_btn: "LOGIN",
+                menu_pos: "Point of Sale", menu_products: "Products", menu_inventory: "Inventory", menu_cards: "Cards Sale", menu_customers: "Customers", menu_reports: "History", menu_users: "Users", menu_settings: "Settings", logout: "Logout",
+                nav_pos: "POS", nav_items: "Items", nav_cards: "Cards", nav_reports: "History", nav_more: "More",
+                total: "Total", discount: "Discount", payable: "Payable", checkout: "CHECKOUT", save_item: "SAVE ITEM",
+                code: "CODE", name: "NAME", buy_price: "BUY PRICE", sell_price: "SELL PRICE", qty: "QTY",
+                reg_customer: "REGISTER", phone: "PHONE", addr: "ADDRESS", search_item: "Search item or card...",
+                add_staff: "ADD STAFF", update_settings: "UPDATE SETTINGS", export_btn: "EXPORT EXCEL", import_btn: "IMPORT EXCEL"
+            },
+            mm: { 
+                auth_subtitle: "ပစ္စည်းလက်ကျန်နှင့် အရောင်း", select_role: "ရာထူး", pin_code: "PIN ကုဒ်", login_btn: "ဝင်မည်",
+                menu_pos: "အရောင်းဌာန", menu_products: "ကုန်ပစ္စည်းများ", menu_inventory: "လက်ကျန်စာရင်း", menu_cards: "ကတ်ရောင်းချခြင်း", menu_customers: "ဝယ်ယူသူများ", menu_reports: "မှတ်တမ်းများ", menu_users: "ဝန်ထမ်းများ", menu_settings: "ပြင်ဆင်ချက်များ", logout: "ထွက်မည်",
+                nav_pos: "အရောင်း", nav_items: "ပစ္စည်း", nav_cards: "ကတ်", nav_reports: "မှတ်တမ်း", nav_more: "ပိုမို",
+                total: "စုစုပေါင်း", discount: "လျှော့စျေး", payable: "ပေးချေရန်", checkout: "ငွေချေမည်", save_item: "သိမ်းမည်",
+                code: "ကုဒ်", name: "အမည်", buy_price: "ဝယ်စျေး", sell_price: "ရောင်းစျေး", qty: "အရေအတွက်",
+                reg_customer: "စာရင်းသွင်းမည်", phone: "ဖုန်း", addr: "လိပ်စာ", search_item: "ပစ္စည်း/ကတ် ရှာရန်...",
+                add_staff: "ဝန်ထမ်းသစ်ထည့်ရန်", update_settings: "ပြင်ဆင်ချက်သိမ်းမည်", export_btn: "Excel ထုတ်မည်", import_btn: "Excel သွင်းမည်"
+            }
+        };
+
+        const SUBSCRIPTION_PRICES = { "1": 15000, "6": 80000, "12": 150000 };
+
+        window.notify = (msg, type = 'blue') => {
+            const box = document.getElementById('msg-box');
+            box.innerText = msg;
+            box.style.backgroundColor = type === 'red' ? '#ef4444' : (type === 'green' ? '#22c55e' : '#0f172a');
+            box.style.display = 'block';
+            setTimeout(() => box.style.display = 'none', 3000);
+        };
+
+        window.toggleLang = () => {
+            currentLang = currentLang === 'en' ? 'mm' : 'en';
+            localStorage.setItem('mkt_lang', currentLang);
+            applyLanguage();
+            refreshView();
+            renderMobileDrawerItems();
+        };
+
+        const applyLanguage = () => {
+            const d = LANGS[currentLang];
+            document.querySelectorAll('[data-lang]').forEach(el => {
+                const k = el.getAttribute('data-lang');
+                if(d[k]) el.innerText = d[k];
+            });
+            lucide.createIcons();
+        };
+
+        window.toggleSidebar = () => {
+            sidebarIsCollapsed = !sidebarIsCollapsed;
+            const sidebar = document.getElementById('sidebar'), mainContentArea = document.getElementById('main-content-area'), texts = document.querySelectorAll('.sidebar-hide-text');
+            if(sidebarIsCollapsed) {
+                sidebar.classList.remove('w-64'); sidebar.classList.add('w-20');
+                mainContentArea.style.paddingLeft = '5rem'; texts.forEach(t => t.classList.add('hidden'));
+            } else {
+                sidebar.classList.remove('w-20'); sidebar.classList.add('w-64');
+                mainContentArea.style.paddingLeft = '16rem'; texts.forEach(t => t.classList.remove('hidden'));
+            }
+            lucide.createIcons();
+        };
+
+        window.toggleMobileDrawer = () => {
+            const drawer = document.getElementById('mobile-drawer');
+            const overlay = document.getElementById('drawer-overlay');
+            const isOpen = drawer.classList.contains('open');
+            if(isOpen) { drawer.classList.remove('open'); overlay.style.display = 'none'; }
+            else { renderMobileDrawerItems(); drawer.classList.add('open'); overlay.style.display = 'block'; }
+        };
+
+        const renderMobileDrawerItems = () => {
+            const grid = document.getElementById('mobile-drawer-grid');
+            if(!grid || !userProfile) return;
+            const d = LANGS[currentLang];
+            const isAdmin = ["System Admin", "Shop Admin"].includes(userProfile.role);
+            const allItems = [
+                { id: 'inventory', icon: 'layout-dashboard', label: d.menu_inventory, show: isAdmin },
+                { id: 'customers', icon: 'users', label: d.menu_customers, show: true },
+                { id: 'users', icon: 'user-plus', label: d.menu_users, show: isAdmin },
+                { id: 'settings', icon: 'settings-2', label: d.menu_settings, show: true }
+            ];
+            grid.innerHTML = allItems.filter(item => item.show).map(item => `
+                <button onclick="switchTab('${item.id}'); toggleMobileDrawer();" class="flex flex-col items-center gap-3 p-4 rounded-3xl bg-slate-900 border border-slate-800 hover:bg-blue-600 transition-all group">
+                    <div class="w-12 h-12 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-400 group-hover:bg-white group-hover:text-blue-600 shadow-lg">
+                        <i data-lucide="${item.icon}" class="w-6 h-6"></i>
+                    </div>
+                    <span class="text-white text-[10px] font-black uppercase text-center tracking-tight">${item.label}</span>
+                </button>
+            `).join('');
+            lucide.createIcons();
+        };
+
+        window.switchTab = (tab) => {
+            currentTab = tab;
+            document.querySelectorAll('.nav-item-dt').forEach(el => el.classList.remove('desktop-active'));
+            document.querySelectorAll('.nav-item-mb').forEach(el => el.classList.remove('active-tab'));
+            const dTitle = LANGS[currentLang][`menu_${tab}`];
+            document.getElementById('view-title').innerText = dTitle;
+            document.querySelectorAll('.nav-item-dt').forEach(item => { if(item.getAttribute('onclick').includes(`'${tab}'`)) item.classList.add('desktop-active'); });
+            document.querySelectorAll('.nav-item-mb').forEach(item => { if(item.getAttribute('onclick').includes(`'${tab}'`)) item.classList.add('active-tab'); });
+            refreshView();
+        };
+
+        window.handleLogin = async () => {
+            const role = document.getElementById('login-role').value, pin = document.getElementById('login-pin').value;
+            if (pin.length < 6) return;
+            if (role === "System Admin" && btoa(pin) === "ODgxOTc2") {
+                userProfile = { name: "Root Admin", role: "System Admin", docId: "root", pin: pin };
+                enterSystem(); return;
+            }
+            const match = staffList.find(s => s.role === role && s.pin === pin);
+            if (match) { 
+                const expDate = new Date(match.expiryDate);
+                if(new Date() > expDate) { notify("Account Expired! Please contact Admin.", "red"); return; }
+                userProfile = match; enterSystem(); 
+            } else { notify("Invalid PIN", "red"); }
+        };
+
+        const enterSystem = () => {
+            document.getElementById('login-view').classList.add('hidden');
+            document.getElementById('main-view').classList.remove('hidden');
+            document.getElementById('u-name-display').innerText = userProfile.name;
+            document.getElementById('u-role-display').innerText = userProfile.role;
+            const isAdmin = userProfile.role === "System Admin" || userProfile.role === "Shop Admin";
+            document.getElementById('nav-inv-dt').style.display = isAdmin ? 'flex' : 'none';
+            document.getElementById('nav-rep-dt').style.display = (isAdmin || userProfile.role === "Manager") ? 'flex' : 'none';
+            document.getElementById('nav-usr-dt').style.display = isAdmin ? 'flex' : 'none';
+            applyLanguage(); switchTab('pos');
+        };
+
+        window.handleLogout = () => location.reload();
+
+        const init = async () => {
+            await signInAnonymously(auth);
+            onAuthStateChanged(auth, u => {
+                if(u) {
+                    const getPC = (n) => collection(db, 'artifacts', appId, 'public', 'data', n);
+                    const getPD = (c, i) => doc(db, 'artifacts', appId, 'public', 'data', c, i);
+                    onSnapshot(getPD('settings', 'config'), s => { 
+                        if(s.exists()) {
+                            appSettings = s.data();
+                            document.getElementById('sidebar-shop-name').innerText = appSettings.shopName;
+                            if(appSettings.logo) {
+                                document.getElementById('sidebar-logo').src = appSettings.logo; document.getElementById('sidebar-logo').classList.remove('hidden');
+                                document.getElementById('header-logo').src = appSettings.logo; document.getElementById('header-logo').classList.remove('hidden');
+                                const loginContainer = document.getElementById('login-logo-container');
+                                loginContainer.innerHTML = `<img src="${appSettings.logo}" class="w-24 h-24 rounded-3xl mx-auto border-4 border-white shadow-xl object-cover">`;
+                            }
+                        }
+                    });
+                    onSnapshot(getPC('products'), s => { products = s.docs.map(d => ({docId: d.id, ...d.data()})); refreshView(); });
+                    onSnapshot(getPC('customers'), s => { customers = s.docs.map(d => ({docId: d.id, ...d.data()})); refreshView(); });
+                    onSnapshot(getPC('orders'), s => { orders = s.docs.map(d => ({docId: d.id, ...d.data()})); refreshView(); });
+                    onSnapshot(getPC('cards'), s => { cards = s.docs.map(d => ({docId: d.id, ...d.data()})); refreshView(); });
+                    onSnapshot(getPC('staff'), s => { staffList = s.docs.map(d => ({docId: d.id, ...d.data()})); });
+                }
+            });
+        };
+
+        const refreshView = () => {
+            const container = document.getElementById('content');
+            if(!container) return;
+            container.innerHTML = '';
+            switch(currentTab) {
+                case 'pos': renderPOS(container); break;
+                case 'products': renderProducts(container); break;
+                case 'inventory': renderInventory(container); break;
+                case 'cards': renderCards(container); break;
+                case 'customers': renderCustomers(container); break;
+                case 'reports': renderReports(container); break;
+                case 'users': renderUsers(container); break;
+                case 'settings': renderSettings(container); break;
+            }
+            lucide.createIcons();
+        };
+
+        const renderPOS = (c) => {
+            const d = LANGS[currentLang];
+            c.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 h-full">
+                    <div class="lg:col-span-8 space-y-6">
+                        <div class="bg-white p-6 rounded-[2rem] border shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="relative"><i data-lucide="search" class="absolute left-4 top-4 text-slate-300 w-5 h-5"></i><input id="pos-search" type="text" placeholder="${d.search_item}" class="w-full p-4 pl-12 bg-slate-50 border-0 rounded-2xl outline-none font-bold" oninput="searchPOS(this.value)"><div id="pos-res" class="absolute top-full left-0 w-full bg-white border shadow-2xl rounded-2xl z-50 mt-2 max-h-80 overflow-y-auto hidden"></div></div>
+                            <select id="pos-cust" class="p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"><option value="Walk-in">Walk-in Customer</option>${customers.map(cu => `<option value="${cu.id}">${cu.name} (${cu.id})</option>`).join('')}</select>
+                        </div>
+                        <div class="bg-white rounded-[2rem] border shadow-sm overflow-hidden min-h-[400px]">
+                            <table class="w-full text-left">
+                                <thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-400 border-b"><tr><th class="px-8 py-5">Item</th><th class="px-8 py-5 text-center">Qty</th><th class="px-8 py-5 text-right">Subtotal</th><th class="px-8 py-5"></th></tr></thead>
+                                <tbody id="cart-body" class="divide-y text-sm"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-4 bg-white p-8 rounded-[2rem] border shadow-sm h-fit sticky top-28 space-y-6">
+                        <h3 class="font-black text-xs uppercase text-slate-400 border-b pb-4">Transaction Summary</h3>
+                        <div class="space-y-4">
+                            <div class="flex justify-between font-bold text-slate-500"><span>${d.total}</span><span id="pos-total">0 Ks</span></div>
+                            <div class="space-y-1"><label class="text-[10px] font-black text-slate-400 uppercase">${d.discount}</label><select id="pos-disc" onchange="calcTotal()" class="w-full p-4 bg-slate-50 rounded-2xl border-0 outline-none font-bold"><option value="0">No Discount</option><option value="5%">5% Off</option><option value="10%">10% Off</option></select></div>
+                            <div class="space-y-1"><label class="text-[10px] font-black text-slate-400 uppercase">Payment</label><select id="pos-pay" class="w-full p-4 bg-slate-50 rounded-2xl border-0 outline-none font-bold"><option value="Cash">Cash (လက်ငင်း)</option><option value="Debt">Debt (အကြွေး)</option></select></div>
+                            <div class="border-t pt-6 flex justify-between items-end"><span class="font-black text-slate-400 text-xs uppercase">${d.payable}</span><span id="pos-grand" class="text-4xl font-black text-blue-600 tracking-tighter">0 Ks</span></div>
+                        </div>
+                        <button onclick="checkout()" id="pay-btn" class="w-full bg-blue-600 text-white py-6 rounded-2xl font-black shadow-xl shadow-blue-100 active:scale-95 transition-all text-sm tracking-widest uppercase">Check out</button>
+                    </div>
+                </div>`;
+            updateCartUI();
+        };
+
+        window.searchPOS = (q) => {
+            const res = document.getElementById('pos-res'); if(!q) { res.classList.add('hidden'); return; }
+            let h = '';
+            products.filter(p => p.name.toLowerCase().includes(q.toLowerCase()) || p.code.toLowerCase().includes(q.toLowerCase())).forEach(p => {
+                h += `<div class="p-5 hover:bg-blue-50 cursor-pointer flex justify-between border-b last:border-0" onclick="addToCart('${p.docId}', 'product')"><div><p class="font-black text-slate-800">${p.name}</p><p class="text-[9px] uppercase text-blue-500 font-mono">${p.code}</p></div><p class="font-black text-slate-900">${p.salesPrice.toLocaleString()} Ks</p></div>`;
+            });
+            cards.filter(c => c.name.toLowerCase().includes(q.toLowerCase())).forEach(c => {
+                h += `<div class="p-5 hover:bg-orange-50 cursor-pointer flex justify-between border-b last:border-0" onclick="addToCart('${c.docId}', 'card')"><div><p class="font-black text-orange-600">${c.name} (Card)</p><p class="text-[9px] uppercase text-gray-400">Bundle</p></div><p class="font-black text-slate-900">${c.salesPrice.toLocaleString()} Ks</p></div>`;
+            });
+            res.innerHTML = h || '<p class="p-8 text-center text-gray-400 font-bold">Not found</p>'; res.classList.remove('hidden');
+        };
+
+        window.addToCart = (id, type) => {
+            const item = type === 'product' ? products.find(x => x.docId === id) : cards.find(x => x.docId === id);
+            const ex = cart.find(i => i.docId === id && i.type === type);
+            if(ex) ex.qty++; else cart.push({...item, type, qty: 1});
+            document.getElementById('pos-search').value = ''; document.getElementById('pos-res').classList.add('hidden'); updateCartUI();
+        };
+
+        window.updateCartUI = () => {
+            const body = document.getElementById('cart-body'); if(!body) return;
+            body.innerHTML = cart.map(i => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="px-8 py-5"><b>${i.name}</b><br><small class="text-slate-400 font-mono uppercase">${i.code || 'BUNDLE'}</small></td>
+                    <td class="px-8 py-5 text-center"><div class="flex items-center justify-center gap-4"><button onclick="changeQty('${i.docId}', '${i.type}', -1)" class="w-10 h-10 rounded-xl bg-slate-100 font-black">-</button><span class="font-black text-lg w-6 text-center">${i.qty}</span><button onclick="changeQty('${i.docId}', '${i.type}', 1)" class="w-10 h-10 rounded-xl bg-slate-100 font-black">+</button></div></td>
+                    <td class="px-8 py-5 text-right font-black text-slate-900">${(i.salesPrice * i.qty).toLocaleString()}</td>
+                    <td class="px-8 py-5 text-center"><button onclick="removeFromCart('${i.docId}', '${i.type}')" class="text-red-300 hover:text-red-500 transition-all"><i data-lucide="trash-2" class="w-5 h-5"></i></button></td>
+                </tr>`).join('');
+            if(!cart.length) body.innerHTML = '<tr><td colspan="4" class="p-20 text-center text-slate-300 font-black uppercase text-xs tracking-widest italic opacity-50">Empty Cart</td></tr>';
+            calcTotal(); lucide.createIcons();
+        };
+
+        window.changeQty = (id, type, d) => { const i = cart.find(x => x.docId === id && x.type === type); if(i) { i.qty = Math.max(1, i.qty + d); updateCartUI(); } };
+        window.removeFromCart = (id, type) => { cart = cart.filter(x => !(x.docId === id && x.type === type)); updateCartUI(); };
+        
+        window.calcTotal = () => {
+            const t = cart.reduce((s, i) => s + (i.salesPrice * i.qty), 0);
+            const dStr = document.getElementById('pos-disc').value;
+            const d = dStr.includes('%') ? t * (parseInt(dStr)/100) : parseInt(dStr);
+            document.getElementById('pos-total').innerText = t.toLocaleString() + ' Ks';
+            document.getElementById('pos-grand').innerText = (t - d).toLocaleString() + ' Ks';
+            return { t, d, g: t - d };
+        };
+
+        window.checkout = async () => {
+            if(!cart.length) return;
+            const res = calcTotal(), pay = document.getElementById('pos-pay').value, custId = document.getElementById('pos-cust').value;
+            try {
+                const orderData = { date: new Date().toISOString(), cashier: userProfile.name, customerId: custId, items: [...cart], total: res.t, discount: res.d, grandTotal: res.g, paymentType: pay };
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'orders'), orderData);
+                for(let i of cart) {
+                    if(i.type === 'product') { 
+                        const p = products.find(x => x.docId === i.docId);
+                        if(p) await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', p.docId), { qty: Math.max(0, (p.qty || 0) - i.qty) }); 
+                    } else {
+                        const b = cards.find(x => x.docId === i.docId);
+                        if(b) {
+                            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cards', b.docId), { qty: Math.max(0, (b.qty || 0) - i.qty) });
+                            for(let comp of b.components) {
+                                const p = products.find(x => x.docId === comp.id);
+                                if(p) await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', p.docId), { qty: Math.max(0, (p.qty || 0) - (comp.requiredQty * i.qty)) });
+                            }
+                        }
+                    }
+                }
+                if(pay === 'Debt' && custId !== 'Walk-in') {
+                    const c = customers.find(x => x.id === custId);
+                    if(c) await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'customers', c.docId), { debt: (c.debt || 0) + res.g });
+                }
+                showVoucher(orderData); cart = []; notify("Sale Successful!", "green");
+            } catch(e) { notify("Checkout failed", "red"); }
+        };
+
+        const renderProducts = (c) => {
+            const isAdmin = ["System Admin", "Shop Admin"].includes(userProfile.role);
+            const d = LANGS[currentLang];
+            c.innerHTML = `
+                <div class="space-y-6 pb-20">
+                    ${isAdmin ? `<div class="bg-white p-8 rounded-[2.5rem] border shadow-sm grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">${d.code}</label><input id="p-code" list="mkt-list" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold uppercase outline-none focus:ring-2 focus:ring-blue-500" oninput="autoFillItem(this.value)"><datalist id="mkt-list">${Object.keys(MKT_CODES).map(k => `<option value="${k}">${MKT_CODES[k]}</option>`).join('')}</datalist></div>
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">${d.name}</label><input id="p-name" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">${d.buy_price}</label><input type="number" id="p-buy" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">${d.sell_price}</label><input type="number" id="p-sell" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">${d.qty}</label><input type="number" id="p-qty" value="0" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="md:col-span-5"><button onclick="saveProduct()" class="w-full bg-slate-900 text-white py-5 rounded-2xl font-black shadow-xl uppercase tracking-widest text-xs">${d.save_item}</button></div>
+                    </div>` : ''}
+                    <div class="bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-400 border-b"><tr><th class="px-8 py-5">ID</th><th class="px-8 py-5">Name</th><th class="px-8 py-5 text-right">Sell</th><th class="px-8 py-5 text-center">Stock</th><th class="px-8 py-5"></th></tr></thead>
+                            <tbody class="divide-y">${products.map(p => `<tr><td class="px-8 py-5 font-mono text-blue-600 font-bold uppercase">${p.code}</td><td class="px-8 py-5 font-black text-slate-800">${p.name}</td><td class="px-8 py-5 text-right font-black">${p.salesPrice.toLocaleString()}</td><td class="px-8 py-5 text-center"><span class="bg-blue-50 text-blue-600 px-4 py-2 rounded-xl font-black text-[10px]">${p.qty||0}</span></td><td class="px-8 py-5 text-center">${isAdmin ? `<button onclick="editProduct('${p.docId}')" class="text-blue-500 mr-2 p-2 rounded-xl hover:bg-blue-50 transition-all"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteProduct('${p.docId}')" class="text-red-300 hover:text-red-500 p-2 rounded-xl hover:bg-red-50 transition-all"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}</td></tr>`).join('')}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.autoFillItem = (val) => { if(MKT_CODES[val]) document.getElementById('p-name').value = MKT_CODES[val]; };
+        window.saveProduct = async () => {
+            const code = document.getElementById('p-code').value, name = document.getElementById('p-name').value, bp = Number(document.getElementById('p-buy').value), sp = Number(document.getElementById('p-sell').value), qty = Number(document.getElementById('p-qty').value);
+            if(!code || !name) return;
+            const existingId = document.getElementById('editing-p-id')?.value;
+            if(existingId) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', existingId), { code, name, purchasePrice: bp, salesPrice: sp, qty });
+                notify("Updated Successfully!", "green");
+            } else {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'products'), { code, name, purchasePrice: bp, salesPrice: sp, qty });
+                notify("Product Added!");
+            }
+            refreshView();
+        };
+
+        window.editProduct = (id) => {
+            const p = products.find(x => x.docId === id);
+            renderProducts(document.getElementById('content'));
+            const content = document.getElementById('content');
+            const form = content.querySelector('.grid');
+            if(!form.querySelector('#editing-p-id')) {
+                const hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.id = 'editing-p-id'; hidden.value = id;
+                form.appendChild(hidden);
+            }
+            document.getElementById('p-code').value = p.code;
+            document.getElementById('p-name').value = p.name;
+            document.getElementById('p-buy').value = p.purchasePrice;
+            document.getElementById('p-sell').value = p.salesPrice;
+            document.getElementById('p-qty').value = p.qty;
+            form.querySelector('button').innerText = "UPDATE PRODUCT";
+        };
+
+        window.deleteProduct = async (id) => { if(confirm("Delete product?")) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', id)); };
+
+        const renderInventory = (c) => {
+            const totalValue = products.reduce((s, p) => s + (p.qty || 0) * p.purchasePrice, 0);
+            c.innerHTML = `
+                <div class="space-y-8">
+                    <div class="bg-slate-950 p-10 rounded-[2.5rem] text-white shadow-2xl flex justify-between items-center overflow-hidden relative">
+                        <div class="relative z-10 space-y-2">
+                            <p class="text-[11px] font-black uppercase opacity-60 tracking-[0.2em]">Total Stock Value</p>
+                            <h2 class="text-5xl font-black tracking-tighter">${totalValue.toLocaleString()} Ks</h2>
+                        </div>
+                        <i data-lucide="database" class="w-32 h-32 absolute -right-6 -bottom-6 opacity-10"></i>
+                    </div>
+                    <div class="bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-400 border-b"><tr><th class="px-8 py-6">Item</th><th class="px-8 py-6 text-right">Stock</th><th class="px-8 py-6 text-right">Value (Sale)</th><th class="px-8 py-6 text-center">Action</th></tr></thead>
+                            <tbody class="divide-y">${products.map(p => `<tr><td class="px-8 py-6 font-black text-slate-800">${p.name}<br><small class="text-slate-400 font-mono text-[9px] uppercase tracking-wider">${p.code}</small></td><td class="px-8 py-6 text-right font-black text-slate-900">${p.qty||0}</td><td class="px-8 py-6 text-right font-black text-blue-600">${((p.qty||0) * p.salesPrice).toLocaleString()}</td><td class="px-8 py-6 text-center"><button onclick="updateStockPrompt('${p.docId}', ${p.qty||0})" class="bg-slate-100 p-3 rounded-2xl hover:bg-blue-600 hover:text-white transition-all"><i data-lucide="plus" class="w-4 h-4"></i></button></td></tr>`).join('')}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+        };
+
+        window.updateStockPrompt = async (id, cur) => { const n = prompt("Enter additional stock quantity:"); if(n && !isNaN(n)) { await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'products', id), { qty: cur + Number(n) }); notify("Stock Updated"); } };
+
+        const renderCards = (c) => {
+            const isAdmin = ["System Admin", "Shop Admin"].includes(userProfile.role);
+            c.innerHTML = `
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-20">
+                    <div class="lg:col-span-5 bg-white p-10 rounded-[2.5rem] border shadow-sm space-y-6 h-fit">
+                        <h3 class="font-black text-slate-900 border-b pb-6 uppercase text-sm tracking-widest">New Bundle Card</h3>
+                        <div class="space-y-4">
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Bundle Name</label><input id="c-name" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none focus:ring-2 focus:ring-blue-500"></div>
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Buy</label><input type="number" id="c-buy" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Sell</label><input type="number" id="c-sell" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            </div>
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Stock Qty</label><input type="number" id="c-qty" value="0" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            <div class="space-y-4 pt-6 border-t">
+                                <label class="text-[10px] font-black text-slate-400">COMPONENTS</label>
+                                <div class="flex gap-3">
+                                    <select id="c-item-sel" class="flex-1 p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none">${products.map(p => `<option value="${p.docId}">${p.name}</option>`).join('')}</select>
+                                    <button onclick="addCompToTemp()" class="bg-slate-900 text-white p-4 rounded-2xl"><i data-lucide="plus"></i></button>
+                                </div>
+                                <div id="tempCardList" class="space-y-3"></div>
+                            </div>
+                            <button onclick="saveCard()" class="w-full bg-blue-600 text-white py-6 rounded-2xl font-black shadow-xl shadow-blue-100 uppercase text-xs tracking-widest">Save Bundle</button>
+                        </div>
+                    </div>
+                    <div class="lg:col-span-7 space-y-6">
+                        ${cards.map(ca => `<div class="bg-white p-8 rounded-[2.5rem] border shadow-sm premium-card flex justify-between items-center group"><div class="space-y-2"><h4 class="font-black text-2xl text-slate-900 group-hover:text-blue-600 transition-colors uppercase">${ca.name}</h4><p class="text-[10px] font-bold text-slate-400 uppercase">Buy: ${ca.purchasePrice} | Sell: ${ca.salesPrice} | Stock: ${ca.qty||0}</p><div class="flex flex-wrap gap-2 mt-4">${ca.components.map(co => `<span class="bg-slate-50 text-[9px] font-black px-3 py-1.5 rounded-xl border">${co.name} x${co.requiredQty}</span>`).join('')}</div></div><div class="flex gap-2">${isAdmin ? `<button onclick="editCard('${ca.docId}')" class="text-blue-500 p-4 rounded-2xl hover:bg-blue-50 transition-all"><i data-lucide="edit-2" class="w-4 h-4"></i></button><button onclick="deleteCard('${ca.docId}')" class="text-red-300 hover:text-red-500 p-4 rounded-2xl hover:bg-red-50 transition-all"><i data-lucide="trash-2" class="w-4 h-4"></i></button>` : ''}</div></div>`).join('')}
+                    </div>
+                </div>`;
+            renderTempComps(); lucide.createIcons();
+        };
+
+        window.editCard = (id) => {
+            const c = cards.find(x => x.docId === id);
+            renderCards(document.getElementById('content'));
+            const content = document.getElementById('content');
+            const form = content.querySelector('.grid-cols-1');
+            if(!form.querySelector('#editing-c-id')) {
+                const hidden = document.createElement('input'); hidden.type = 'hidden'; hidden.id = 'editing-c-id'; hidden.value = id;
+                form.appendChild(hidden);
+            }
+            document.getElementById('c-name').value = c.name;
+            document.getElementById('c-buy').value = c.purchasePrice;
+            document.getElementById('c-sell').value = c.salesPrice;
+            document.getElementById('c-qty').value = c.qty;
+            tempCardComps = [...c.components];
+            renderTempComps();
+            form.querySelector('button').innerText = "UPDATE BUNDLE";
+        };
+
+        window.addCompToTemp = () => {
+            const id = document.getElementById('c-item-sel').value, p = products.find(x => x.docId === id);
+            const ex = tempCardComps.find(t => t.id === id);
+            if(ex) ex.requiredQty++; else tempCardComps.push({ id, name: p.name, requiredQty: 1 });
+            renderTempComps();
+        };
+        const renderTempComps = () => {
+            const list = document.getElementById('tempCardList'); if(!list) return;
+            list.innerHTML = tempCardComps.map(t => `<div class="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border-0"><b>${t.name}</b><span class="bg-white px-4 py-2 rounded-xl shadow-sm font-black text-blue-600 text-xs">x${t.requiredQty}</span></div>`).join('');
+        };
+        window.saveCard = async () => {
+            const name = document.getElementById('c-name').value, buy = Number(document.getElementById('c-buy').value), sell = Number(document.getElementById('c-sell').value), qty = Number(document.getElementById('c-qty').value);
+            if(!name || !tempCardComps.length) return;
+            const existingId = document.getElementById('editing-c-id')?.value;
+            if(existingId) {
+                await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cards', existingId), { name, purchasePrice: buy, salesPrice: sell, qty, components: tempCardComps });
+                notify("Updated Bundle!", "green");
+            } else {
+                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'cards'), { name, purchasePrice: buy, salesPrice: sell, qty, components: tempCardComps });
+                notify("Bundle Saved!");
+            }
+            tempCardComps = []; refreshView();
+        };
+
+        window.deleteCard = async (id) => { if(confirm("Delete bundle?")) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'cards', id)); };
+
+        const renderCustomers = (c) => {
+            c.innerHTML = `
+                <div class="space-y-8 pb-20">
+                    <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Name</label><input id="cu-name" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Phone</label><input id="cu-phone" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                        <div class="space-y-2 md:col-span-2 flex gap-4 items-end"><div class="flex-1 space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Address</label><input id="cu-addr" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div><button onclick="saveCustomer()" class="bg-blue-600 text-white px-10 py-4 rounded-2xl font-black shadow-xl uppercase active:scale-95 text-xs">Register</button></div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-4 gap-6">
+                        ${customers.map(cu => `
+                            <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm flex flex-col items-center text-center gap-6 premium-card">
+                                <div class="bg-slate-50 p-4 rounded-3xl"><img src="https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${cu.id}" class="w-24 h-24 mix-blend-multiply"></div>
+                                <div class="space-y-1"><h4 class="font-black text-xl text-slate-900">${cu.name}</h4><p class="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">${cu.id}</p><p class="text-red-500 font-black text-sm mt-3 bg-red-50 py-1 px-4 rounded-full border border-red-100">Debt: ${cu.debt||0} Ks</p></div>
+                                <button onclick="payDebtPrompt('${cu.id}')" class="w-full bg-green-600 text-white py-3 rounded-2xl text-xs font-black shadow-lg shadow-green-100 uppercase">Pay Debt</button>
+                            </div>`).join('')}
+                    </div>
+                </div>`;
+        };
+
+        window.saveCustomer = async () => {
+            const name = document.getElementById('cu-name').value, phone = document.getElementById('cu-phone').value, addr = document.getElementById('cu-addr').value;
+            if(!name) return;
+            const id = 'MKT-C-' + Math.floor(1000 + Math.random() * 9000);
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'customers'), { id, name, phone, address: addr, debt: 0 });
+            notify("Customer Registered!"); refreshView();
+        };
+
+        window.payDebtPrompt = async (id) => {
+            const amt = prompt("Enter payment amount:"); if(!amt || isNaN(amt)) return;
+            const cu = customers.find(x => x.id === id);
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'customers', cu.docId), { debt: Math.max(0, (cu.debt || 0) - Number(amt)) });
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'orders'), { date: new Date().toISOString(), cashier: userProfile.name, customerId: id, total: amt, grandTotal: amt, paymentType: 'Debt Payment', items: [{ name: 'Debt Repayment', qty: 1, salesPrice: Number(amt) }] });
+            notify("Payment Recorded!", "green"); refreshView();
+        };
+
+        const renderReports = (c) => {
+            const revenue = orders.reduce((s, o) => s + o.grandTotal, 0);
+            const totalDebt = customers.reduce((s, cu) => s + (cu.debt || 0), 0);
+            let profit = 0;
+            orders.filter(o => o.paymentType !== 'Debt Payment').forEach(o => {
+                let cost = 0;
+                o.items.forEach(i => {
+                    if(i.type === 'product') cost += (i.purchasePrice || 0) * i.qty;
+                    else {
+                        const b = cards.find(x => x.docId === i.docId);
+                        if(b) b.components.forEach(comp => { const p = products.find(px => px.docId === comp.id); if(p) cost += (p.purchasePrice || 0) * (comp.requiredQty * i.qty); });
+                    }
+                });
+                profit += (o.grandTotal - cost);
+            });
+
+            c.innerHTML = `
+                <div class="space-y-8 pb-20">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="bg-blue-600 p-8 rounded-[2.5rem] text-white shadow-xl flex flex-col justify-between h-40"><div><p class="text-[10px] font-black uppercase opacity-60">Revenue</p><h2 class="text-3xl font-black">${revenue.toLocaleString()} Ks</h2></div><i data-lucide="trending-up" class="w-8 h-8 opacity-20"></i></div>
+                        <div class="bg-green-600 p-8 rounded-[2.5rem] text-white shadow-xl flex flex-col justify-between h-40"><div><p class="text-[10px] font-black uppercase opacity-60">Profit</p><h2 class="text-3xl font-black">${profit.toLocaleString()} Ks</h2></div><i data-lucide="award" class="w-8 h-8 opacity-20"></i></div>
+                        <div class="bg-red-500 p-8 rounded-[2.5rem] text-white shadow-xl flex flex-col justify-between h-40"><div><p class="text-[10px] font-black uppercase opacity-60">Debt</p><h2 class="text-3xl font-black">${totalDebt.toLocaleString()} Ks</h2></div><i data-lucide="alert-circle" class="w-8 h-8 opacity-20"></i></div>
+                    </div>
+                    <div class="bg-white rounded-[2.5rem] border shadow-sm overflow-hidden">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-400 border-b"><tr><th class="px-8 py-6">Date</th><th class="px-8 py-6 text-right">Total</th><th class="px-8 py-6"></th></tr></thead>
+                            <tbody class="divide-y">${orders.sort((a,b) => new Date(b.date) - new Date(a.date)).slice(0, 50).map(o => `<tr><td class="px-8 py-6"><p class="font-bold text-slate-800 text-xs">${new Date(o.date).toLocaleDateString()}</p><p class="text-[9px] text-slate-400">${new Date(o.date).toLocaleTimeString()}</p></td><td class="px-8 py-6 text-right font-black text-slate-900">${o.grandTotal.toLocaleString()}</td><td class="px-8 py-6 text-center"><button onclick="deleteOrder('${o.docId}')" class="text-red-300 transition-all"><i data-lucide="trash-2" class="w-4 h-4"></i></button></td></tr>`).join('')}</tbody>
+                        </table>
+                    </div>
+                </div>`;
+        };
+
+        const renderUsers = (c) => {
+            const isSystemAdmin = userProfile.role === "System Admin";
+            const d = LANGS[currentLang];
+            c.innerHTML = `
+                <div class="space-y-8 pb-20">
+                    <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm space-y-6">
+                        <h3 class="font-black text-slate-800 text-lg border-b pb-4">Change PIN</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Current</label><input id="old-pin" type="password" maxlength="6" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">New PIN</label><input id="new-pin" type="password" maxlength="6" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            <button onclick="updateOwnPin()" class="bg-slate-900 text-white p-5 rounded-2xl font-black uppercase text-xs">Update PIN</button>
+                        </div>
+                    </div>
+                    ${isSystemAdmin ? `<div class="bg-white p-8 rounded-[2.5rem] border shadow-sm space-y-6">
+                        <h3 class="font-black text-slate-800 text-lg border-b pb-4">Add Staff</h3>
+                        <div class="grid grid-cols-1 md:grid-cols-5 gap-6 items-end">
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Name</label><input id="s-name" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Role</label><select id="s-role" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"><option>Shop Admin</option><option>Manager</option><option>Cashier</option></select></div>
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">PIN</label><input id="s-pin" type="password" maxlength="6" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"></div>
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase">Sub Plan</label><select id="s-plan" class="w-full p-4 bg-slate-50 rounded-2xl border-0 font-bold outline-none"><option value="1">1 Mo</option><option value="6">6 Mo</option><option value="12">12 Mo</option></select></div>
+                            <button onclick="addStaff()" class="bg-blue-600 text-white p-5 rounded-2xl font-black shadow-xl uppercase text-xs">Add Staff</button>
+                        </div>
+                    </div>` : ''}
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        ${staffList.map(s => `
+                            <div class="bg-white p-8 rounded-[2.5rem] border shadow-sm premium-card flex justify-between items-center group">
+                                <div class="space-y-2">
+                                    <h4 class="font-black text-xl text-slate-900 group-hover:text-blue-600 transition-colors uppercase">${s.name}</h4>
+                                    <span class="bg-blue-50 text-blue-600 text-[9px] font-black px-3 py-1 rounded-lg border uppercase">${s.role}</span>
+                                    <p class="text-[10px] font-bold text-slate-400 uppercase mt-2">Ends: ${s.expiryDate}</p>
+                                </div>
+                                ${isSystemAdmin ? `<button onclick="renewSubscriptionPrompt('${s.docId}')" class="bg-green-50 text-green-600 p-3 rounded-2xl hover:bg-green-600 hover:text-white transition-all font-black text-[9px] uppercase">Renew</button>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.updateOwnPin = async () => {
+            const op = document.getElementById('old-pin').value, np = document.getElementById('new-pin').value;
+            if(op !== userProfile.pin || np.length !== 6) { notify("Input error", "red"); return; }
+            if(userProfile.docId === "root") { notify("System Admin PIN can't be changed here", "red"); return; }
+            await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', 'staff', userProfile.docId), { pin: np });
+            userProfile.pin = np; notify("PIN Updated!", "green");
+        };
+
+        window.addStaff = async () => {
+            const n = document.getElementById('s-name').value, r = document.getElementById('s-role').value, p = document.getElementById('s-pin').value, pl = document.getElementById('s-plan').value;
+            if(!n || p.length !== 6) return;
+            const exp = new Date(); exp.setMonth(exp.getMonth() + parseInt(pl));
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'staff'), { name: n, role: r, pin: p, expiryDate: exp.toLocaleDateString(), startDate: new Date().toLocaleDateString() });
+            notify("Staff Added!"); refreshView();
+        };
+
+        const renderSettings = (c) => {
+            const isSystemAdmin = userProfile.role === "System Admin";
+            const isAdmin = isSystemAdmin || userProfile.role === "Shop Admin";
+            c.innerHTML = `
+                <div class="max-w-2xl space-y-8 pb-20">
+                    <div class="bg-white p-10 rounded-[2.5rem] border shadow-sm space-y-8">
+                        <h3 class="font-black text-2xl text-slate-900 border-b pb-8">Branding</h3>
+                        <div class="space-y-6">
+                            <div class="space-y-2">
+                                <label class="text-[10px] font-black text-slate-400 ml-1">Shop Name</label>
+                                <div class="flex items-center gap-4 bg-slate-50 p-5 rounded-2xl">
+                                    <span class="text-blue-600 font-black text-sm uppercase">Active:</span>
+                                    <span class="font-black text-xl text-slate-800">${appSettings.shopName}</span>
+                                </div>
+                                <input id="st-name" value="${appSettings.shopName}" class="w-full p-5 bg-slate-50 rounded-2xl border-0 font-black text-2xl outline-none mt-2">
+                            </div>
+                            
+                            ${isSystemAdmin ? `
+                            <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 ml-1">Update Logo (System Admin Only)</label><input type="file" onchange="previewLogo(this)" class="w-full p-5 bg-slate-50 border-2 border-dashed rounded-2xl font-bold text-xs"></div>
+                            ` : ''}
+
+                            <div id="logo-preview-area" class="mx-auto w-32 h-32 rounded-[2rem] border-4 border-white shadow-xl flex items-center justify-center bg-slate-50 overflow-hidden">
+                                ${appSettings.logo ? `<img src="${appSettings.logo}" class="w-full h-full object-cover">` : '<i data-lucide="image" class="text-slate-300"></i>'}
+                            </div>
+                            <button onclick="updateSettings()" class="w-full bg-blue-600 text-white py-6 rounded-2xl font-black shadow-xl shadow-blue-100 uppercase text-xs tracking-widest mt-4">Update Store Profile</button>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-10 rounded-[2.5rem] border shadow-sm space-y-4">
+                        <h3 class="font-black text-xl text-slate-900 border-b pb-4">Key Features</h3>
+                        <ul class="text-sm space-y-3 text-slate-600 font-bold">
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> PWA Support (Mobile Home Screen APK)</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Multi-Role Access Control (Admin/Manager/Cashier)</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Subscription & Renewal Management</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> MKT Code Auto-fill System (MKT1001 - MKT1083)</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Bundle/Card Sale System with Auto Deduction</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Auto Customer ID & QR Generation</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Advanced Excel Backup (Export/Import)</li>
+                            <li class="flex items-center gap-3"><i data-lucide="check-circle-2" class="w-5 h-5 text-green-500"></i> Real-time Database Synchronization</li>
+                        </ul>
+                    </div>
+
+                    ${isAdmin ? `<div class="bg-white p-10 rounded-[2.5rem] border shadow-sm space-y-8">
+                        <h3 class="font-black text-xl text-slate-900 border-b pb-6">System Backup</h3>
+                        <div class="grid grid-cols-2 gap-6">
+                            <button onclick="exportSystemBackup()" class="bg-slate-900 text-white py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-xl">Export (Excel)</button>
+                            <label class="bg-white border-4 border-slate-900 text-slate-900 py-5 rounded-2xl font-black uppercase text-[10px] tracking-widest text-center cursor-pointer shadow-xl">Import (Excel)<input type="file" class="hidden" onchange="importSystemBackup(this)"></label>
+                        </div>
+                    </div>` : ''}
+                </div>`;
+            lucide.createIcons();
+        };
+
+        window.previewLogo = (input) => {
+            const f = input.files[0]; if(!f) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                document.getElementById('logo-preview-area').innerHTML = `<img src="${e.target.result}" class="w-full h-full object-cover">`;
+                appSettings.tempLogo = e.target.result;
+            };
+            reader.readAsDataURL(f);
+        };
+
+        window.updateSettings = async () => {
+            appSettings.shopName = document.getElementById('st-name').value;
+            if(appSettings.tempLogo) appSettings.logo = appSettings.tempLogo;
+            delete appSettings.tempLogo;
+            await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'config'), appSettings);
+            notify("Settings Updated Successfully!", "green");
+            setTimeout(() => location.reload(), 1500);
+        };
+
+        window.exportSystemBackup = () => {
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(products), "Products");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(customers), "Customers");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(orders), "Orders");
+            XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(staffList), "Staff");
+            XLSX.writeFile(wb, `MKT_Full_Backup_${new Date().toISOString().slice(0,10)}.xlsx`);
+            notify("Backup Exported!", "green");
+        };
+
+        window.importSystemBackup = (input) => {
+            const file = input.files[0]; if(!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {type: 'array'});
+                    const processSheet = async (sheetName, collectionName) => {
+                        const sheet = workbook.Sheets[sheetName];
+                        if(sheet) {
+                            const rows = XLSX.utils.sheet_to_json(sheet);
+                            for(let row of rows) {
+                                const { docId, ...cleanData } = row;
+                                if(docId) await setDoc(doc(db, 'artifacts', appId, 'public', 'data', collectionName, docId), cleanData);
+                                else await addDoc(collection(db, 'artifacts', appId, 'public', 'data', collectionName), cleanData);
+                            }
+                        }
+                    };
+                    notify("Importing Data...");
+                    await processSheet("Products", "products"); await processSheet("Customers", "customers"); await processSheet("Orders", "orders"); await processSheet("Staff", "staff");
+                    notify("Import Successful!", "green"); setTimeout(() => location.reload(), 2000);
+                } catch(err) { notify("Import Failed!", "red"); }
+            };
+            reader.readAsArrayBuffer(file);
+        };
+
+        window.deleteOrder = async (id) => { if(confirm("Delete this transaction?")) await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'orders', id)); };
+
+        const showVoucher = (d) => {
+            document.getElementById('v-shop-name').innerText = appSettings.shopName;
+            document.getElementById('v-date').innerText = new Date(d.date).toLocaleString();
+            document.getElementById('v-subtotal').innerText = d.total.toLocaleString();
+            document.getElementById('v-discount').innerText = "-" + d.discount.toLocaleString();
+            document.getElementById('v-total').innerText = d.grandTotal.toLocaleString() + " Ks";
+            document.getElementById('v-pay-type').innerText = d.paymentType.toUpperCase();
+            document.getElementById('v-items').innerHTML = d.items.map(i => `<div class="flex justify-between"><span>${i.name} x${i.qty}</span><span>${(i.salesPrice * i.qty).toLocaleString()}</span></div>`).join('');
+            if(appSettings.logo) { const vl = document.getElementById('v-logo'); vl.src = appSettings.logo; vl.classList.remove('hidden'); }
+            document.getElementById('voucher-modal').style.display = 'flex';
+        };
+        window.closeVoucher = () => { document.getElementById('voucher-modal').style.display = 'none'; refreshView(); };
+        window.saveVoucherJPG = () => { html2canvas(document.getElementById('voucher-capture')).then(canvas => { const link = document.createElement('a'); link.download = `MKT_Voucher_${Date.now()}.jpg`; link.href = canvas.toDataURL('image/jpeg', 0.9); link.click(); closeVoucher(); }); };
+
+        init();
+    </script>
+</body>
+</html>
